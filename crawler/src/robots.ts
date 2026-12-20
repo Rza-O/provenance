@@ -18,7 +18,7 @@ export async function fetchRobots(host: string): Promise<string> {
 	}
 }
 
-// Our group's Allow + Disallow rules (RFC 9309 §2.1). Consecutive User-agent lines share one group; other bots' groups are skipped.
+// Allow + Disallow rules for ProvenanceBot or * (RFC 9309 §2.1). Consecutive User-agent lines share one group; other bots' groups are skipped.
 export function parseRobots(text: string): Rules {
 	const rules: Rules = { allow: [], disallow: [] };
 	let applies = false;
