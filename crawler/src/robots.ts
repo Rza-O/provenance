@@ -18,8 +18,9 @@ export async function fetchRobots(host: string): Promise<string> {
 	}
 }
 
-export function parseRobots(text: string): string[] {
-	const disallow: string[] = [];
+// Our group's Allow + Disallow rules (RFC 9309 §2.1). Consecutive User-agent lines share one group; other bots' groups are skipped.
+export function parseRobots(text: string): Rules {
+	const rules: Rules = { allow: [], disallow: [] };
 	let applies = false;
 	let lastWasAgent = false;
 
@@ -39,12 +40,13 @@ export function parseRobots(text: string): string[] {
 			lastWasAgent = true;
 		} else {
 			lastWasAgent = false;
-			if (key === "disallow" && applies && value) {
-				disallow.push(value);
-			}
+			// An empty `Disallow:` means "nothing blocked"; storing "" would match every path.
+			if (!applies || !value) continue;
+			if (key === "allow") rules.allow.push(value);
+			if (key === "disallow") rules.disallow.push(value);
 		}
 	}
-	return disallow;
+	return rules;
 }
 
 // RFC 9309 §2.2.3: `*` = any characters, a trailing `$` = end of path. Other regex characters are escaped, so `.pdf` means a real dot.
@@ -79,7 +81,7 @@ export function isAllowed(rules: Rules, path: string): boolean {
 	return allowLength >= disallowLength;
 }
 
-const cache = new Map<string, string[]>();
+const cache = new Map<string, Rules>();
 
 export async function canFetch(url: string): Promise<boolean> {
 	const { hostname, pathname, search } = new URL(url);
@@ -91,5 +93,5 @@ export async function canFetch(url: string): Promise<boolean> {
 		rules = parseRobots(await fetchRobots(hostname));
 		cache.set(hostname, rules);
 	}
-	return !rules.some((rule) => ruleMatches(rule, path));
+	return isAllowed(rules, path);
 }

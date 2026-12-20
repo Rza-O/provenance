@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { ruleMatches, isAllowed } from "../src/robots";
+import { ruleMatches, isAllowed, parseRobots } from "../src/robots";
 
 // RFC 9309 §2.2.3 wildcards. Each test fails if one piece of ruleMatches is removed.
 describe("ruleMatches", () => {
@@ -74,5 +74,34 @@ describe("isAllowed", () => {
 	test("wildcards work inside isAllowed", () => {
 		const r = { allow: [], disallow: ["/*/files/"] };
 		expect(isAllowed(r, "/en-US/files/a.png")).toBe(false);
+	});
+});
+
+// The last test is DISALLOW_ALL from config.ts, used when robots.txt is unreachable: it must keep blocking.
+describe("parseRobots", () => {
+	test("collects Allow and Disallow for *", () => {
+		const text = [
+			"User-agent: *",
+			"Allow: /example/page/",
+			"Disallow: /example/page/disallowed.gif",
+		].join("\n");
+		expect(parseRobots(text)).toEqual({
+			allow: ["/example/page/"],
+			disallow: ["/example/page/disallowed.gif"],
+		});
+	});
+
+	test("ignores groups for other bots", () => {
+		const text = ["User-agent: Googlebot", "Allow: /g/", "Disallow: /x/"].join("\n");
+		expect(parseRobots(text)).toEqual({ allow: [], disallow: [] });
+	});
+
+	test("an empty Disallow adds no rule", () => {
+		const text = ["User-agent: *", "Disallow:"].join("\n");
+		expect(parseRobots(text)).toEqual({ allow: [], disallow: [] });
+	});
+
+	test("the block-everything default still blocks everything", () => {
+		expect(parseRobots("User-agent: *\nDisallow: /")).toEqual({ allow: [], disallow: ["/"] });
 	});
 });
