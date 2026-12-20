@@ -1,7 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import { delayFor, setCrawlDelay } from "../src/limiter";
 
-// The maps in limiter.ts live for the whole process, so each test uses its own host to avoid leaking state.
+// Limiter state persists across tests, so each test uses its own host.
 describe("delayFor", () => {
 	test("a host with no Crawl-delay gets the default 1 s", () => {
 		expect(delayFor("a.example")).toBe(1000);

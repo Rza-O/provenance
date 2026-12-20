@@ -1,5 +1,5 @@
 import { DISALLOW_ALL, FETCH_TIMEOUT_MS, USER_AGENT } from "./config";
-import { waitTurn } from "./limiter";
+import { waitTurn, setCrawlDelay } from "./limiter";
 
 export async function fetchRobots(host: string): Promise<string> {
 	await waitTurn(host);
@@ -18,7 +18,7 @@ export async function fetchRobots(host: string): Promise<string> {
 	}
 }
 
-// Allow + Disallow rules for ProvenanceBot or * (RFC 9309 §2.1). Consecutive User-agent lines share one group; other bots' groups are skipped.
+// RFC 9309 §2.1: consecutive User-agent lines form one group.
 export function parseRobots(text: string): Rules {
 	const rules: Rules = { allow: [], disallow: [] };
 	let applies = false;
@@ -40,11 +40,11 @@ export function parseRobots(text: string): Rules {
 			lastWasAgent = true;
 		} else {
 			lastWasAgent = false;
-			// An empty `Disallow:` means "nothing blocked"; storing "" would match every path.
+			// Empty value = no rule; "" would match every path.
 			if (!applies || !value) continue;
 			if (key === "allow") rules.allow.push(value);
 			if (key === "disallow") rules.disallow.push(value);
-			// Not in RFC 9309 (§2.2.4 allows extra records); honoured as extra politeness. Seconds; junk like "soon" (NaN) is ignored.
+			// Not in RFC 9309, honoured anyway.
 			if (key === "crawl-delay") {
 				const seconds = Number(value);
 				if (Number.isFinite(seconds) && seconds >= 0) rules.crawlDelay = seconds;
@@ -54,7 +54,7 @@ export function parseRobots(text: string): Rules {
 	return rules;
 }
 
-// RFC 9309 §2.2.3: `*` = any characters, a trailing `$` = end of path. Other regex characters are escaped, so `.pdf` means a real dot.
+// RFC 9309 §2.2.3: `*` and a trailing `$` are wildcards; everything else is literal.
 export function ruleMatches(rule: string, path: string): boolean {
 	const anchored = rule.endsWith("$");
 	const body = anchored ? rule.slice(0, -1) : rule;
@@ -63,10 +63,9 @@ export function ruleMatches(rule: string, path: string): boolean {
 	return new RegExp(pattern).test(path);
 }
 
-// crawlDelay is optional: most sites don't set one. Kept in seconds, as the site wrote it.
 export type Rules = { allow: string[]; disallow: string[]; crawlDelay?: number };
 
-// Length of the longest matching rule; -1 = nothing matched. Length is the rule as written, not the part of the path it covered.
+// Length of the rule as written, -1 if none match.
 export function longestMatch(list: string[], path: string): number {
 	let longest = -1;
 	for (const rule of list) {
@@ -77,7 +76,7 @@ export function longestMatch(list: string[], path: string): number {
 	return longest;
 }
 
-// RFC 9309 §2.2.2: the most specific (longest) rule wins; on a tie, Allow wins.
+// RFC 9309 §2.2.2: longest match wins; Allow wins ties.
 export function isAllowed(rules: Rules, path: string): boolean {
 	const allowLength = longestMatch(rules.allow, path);
 	const disallowLength = longestMatch(rules.disallow, path);
@@ -91,13 +90,13 @@ const cache = new Map<string, Rules>();
 
 export async function canFetch(url: string): Promise<boolean> {
 	const { hostname, pathname, search } = new URL(url);
-	// Rules match the path plus the query string, so `Disallow: /*?q=` can block search pages.
 	const path = pathname + search;
 
 	let rules = cache.get(hostname);
 	if (rules === undefined) {
 		rules = parseRobots(await fetchRobots(hostname));
 		cache.set(hostname, rules);
+		if (rules.crawlDelay !== undefined) setCrawlDelay(hostname, rules.crawlDelay);
 	}
 	return isAllowed(rules, path);
 }

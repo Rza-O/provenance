@@ -1,7 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { ruleMatches, isAllowed, parseRobots } from "../src/robots";
 
-// RFC 9309 §2.2.3 wildcards. Each test fails if one piece of ruleMatches is removed.
 describe("ruleMatches", () => {
 	test("plain prefix matches", () => {
 		expect(ruleMatches("/docs/", "/docs/install")).toBe(true);
@@ -37,7 +36,6 @@ describe("ruleMatches", () => {
 	});
 });
 
-// RFC 9309 §2.2.2 precedence, using the RFC's own §5.2 example.
 describe("isAllowed", () => {
 	const rules = {
 		allow: ["/example/page/"],
@@ -77,7 +75,6 @@ describe("isAllowed", () => {
 	});
 });
 
-// The last test is DISALLOW_ALL from config.ts, used when robots.txt is unreachable: it must keep blocking.
 describe("parseRobots", () => {
 	test("collects Allow and Disallow for *", () => {
 		const text = [
