@@ -9,6 +9,10 @@ pre-commit:
       glob: "*.{js,mjs,ts,tsx,json,yml}"
       run: bunx prettier --write {staged_files}
       stage_fixed: true
+    # All workspaces, not only the staged one: web/ imports indexer/ code, so an indexer change can break web.
+    typecheck:
+      glob: "*.{ts,tsx}"
+      run: for w in crawler indexer web; do (cd $w && bunx tsc --noEmit -p .) || exit 1; done
     test:
       root: "crawler/"
       glob: "*.ts"
