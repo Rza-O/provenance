@@ -7,8 +7,8 @@ https://redis.io/docs/
 https://sqlite.org/
 https://docs.docker.com/
 https://kubernetes.io/docs/concepts/
-https://developer.hashicorp.com/terraform/docs
-https://aws.amazon.com/builders-library/
+https://developer.hashicorp.com/terraform/
+https://muratbuffalo.blogspot.com/
 https://jepsen.io/analyses/
 https://martin.kleppmann.com/
 https://brooker.co.za/blog/

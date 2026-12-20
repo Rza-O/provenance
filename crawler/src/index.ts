@@ -24,7 +24,11 @@ while ((url = frontier.next())) {
 	}
 
 	const page = await fetchPage(url);
-	if (!page || !page.html) continue;
+	if (!page) continue;
+	if (!page.html) {
+		console.log(`SKIP  ${page.status}  ${page.contentType || "no content-type"}  ${url}`);
+		continue;
+	}
 
 	frontier.markSeen(page.url);
 	const { title, text, links } = await extract(page.html);
