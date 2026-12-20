@@ -9,23 +9,23 @@ export async function Results({ searchParams }: Props) {
 	const query = typeof q === "string" ? q : "";
 	if (query.trim() === "") return null;
 
-	// Times the DB round-trip. The count is what's shown (capped by LIMIT), not every match.
+	// Times the search-service round-trip. The count is what's shown (capped by the service), not every match.
 	const start = performance.now();
 	const results = await search(query);
 	const ms = Math.round(performance.now() - start);
 	if (results.length === 0) {
 		return (
-			<p className="mt-8 text-gray-500">
-				No results for “{query}” ({ms} ms).
+			<p data-results className="mt-12 text-center text-sm text-muted">
+				No results for “{query}” · {ms} ms
 			</p>
 		);
 	}
 	return (
-		<>
-			<p className="mt-6 text-sm text-gray-500">
-				{results.length} result{results.length === 1 ? "" : "s"} in {ms} ms
+		<section data-results className="mt-10">
+			<p className="px-1 font-mono text-xs text-muted">
+				{results.length} result{results.length === 1 ? "" : "s"} · {ms} ms
 			</p>
 			<ResultList results={results} />
-		</>
+		</section>
 	);
 }

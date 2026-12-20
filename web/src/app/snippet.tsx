@@ -3,10 +3,10 @@
 export function Snippet({ text }: { text: string }) {
 	const parts = text.split(/«|»/);
 	return (
-		<p className="mt-1 text-sm text-gray-700">
+		<p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-muted">
 			{parts.map((part, i) =>
 				i % 2 === 1 ? (
-					<mark key={i} className="bg-yellow-200">
+					<mark key={i} className="rounded bg-accent/15 px-0.5 text-foreground">
 						{part}
 					</mark>
 				) : (

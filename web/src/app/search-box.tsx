@@ -2,15 +2,16 @@
 
 import { useSearchParams } from "next/navigation";
 
-export function SearchBox() {
+export function SearchBox({ className }: { className?: string }) {
 	const q = useSearchParams().get("q") ?? "";
 	return (
 		<input
 			key={q}
 			name="q"
 			defaultValue={q}
-			placeholder="Search docs, e.g. docker compose"
-			className="flex-1 rounded border border-gray-300 px-3 py-2"
+			placeholder="Search the index…"
+			autoComplete="off"
+			className={className}
 		/>
 	);
 }

@@ -1,26 +1,67 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+	--background: #f7f7f8;
+	--foreground: #0d0d12;
+	--surface: #ffffff;
+	--line: #e6e6ea;
+	--muted: #6b6b78;
+	--accent: #6d5dfc;
+	--glow: 22%;
+	--glow-2: 12%;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+	:root {
+		--background: #09090c;
+		--foreground: #ececf1;
+		--surface: #121217;
+		--line: #23232b;
+		--muted: #8a8a97;
+		--accent: #8f83ff;
+		--glow: 30%;
+		--glow-2: 14%;
+	}
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-surface: var(--surface);
+	--color-line: var(--line);
+	--color-muted: var(--muted);
+	--color-accent: var(--accent);
+	--font-sans: var(--font-geist-sans);
+	--font-mono: var(--font-geist-mono);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+	background: var(--background);
+	color: var(--foreground);
+	font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Fixed glow behind the search bar: stays put on scroll and never tiles with page height. */
+body::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background:
+		radial-gradient(
+			36rem 24rem at 50% 40%,
+			color-mix(in oklab, var(--accent) var(--glow), transparent),
+			transparent 70%
+		),
+		radial-gradient(
+			26rem 18rem at 68% 58%,
+			color-mix(in oklab, #22d3ee var(--glow-2), transparent),
+			transparent 70%
+		);
+	filter: blur(48px);
+}
+
+::selection {
+	background: color-mix(in oklab, var(--accent) 30%, transparent);
 }
