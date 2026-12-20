@@ -47,6 +47,14 @@ export function parseRobots(text: string): string[] {
 	return disallow;
 }
 
+export function ruleMatches(rule: string, path: string): boolean {
+	const anchored = rule.endsWith("$");
+	const body = anchored ? rule.slice(0, -1) : rule;
+	const escaped = body.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+	const pattern = "^" + escaped.replaceAll("*", ".*") + (anchored ? "$" : "");
+	return new RegExp(pattern).test(path);
+}
+
 const cache = new Map<string, string[]>();
 
 export async function canFetch(url: string): Promise<boolean> {

@@ -82,8 +82,8 @@ Segment naming: `seg-0001.json`, zero-padded so name order = number order = page
 ## Environments
 - **Local (default):** Bun, Docker Compose (Postgres); a local AWS emulator once the cloud parts arrive.
 - **Dev on Windows:** WSL2 (Ubuntu), repo in the Linux filesystem (`~/code/provenance`), not `/mnt/...`.
-- **AWS v1 (Week 3):** one small EC2 instance on free credits, Docker Compose (`postgres`, `api`, `crawler`, `web`) behind Nginx, set up by hand; budget alerts on, no backups yet (rebuild by re-crawling).
-- **AWS later (Week 7+):** Terraform, CI/CD (GitHub Actions → GHCR → EC2), `pg_dump` backups to S3, no NAT gateways, `terraform destroy` after short demos.
+- **v1 (free hosting):** Next.js on Vercel, the search service as a Docker image on Render (segment file inside the image), Postgres on Neon; the crawler runs locally. About 1,500 pages, limited by Render's 512 MB.
+- **AWS later (optional):** short Terraform demo with budget alerts, no NAT gateways, `terraform destroy` after.
 
 ## Open questions
 - Embedding model and vector store: decide with hybrid search.
