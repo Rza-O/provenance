@@ -8,13 +8,14 @@ export async function loadSeeds(): Promise<string[]> {
 		.filter((line) => line.length > 0);
 }
 
+// Host and path prefix: a seed of /builders-library/ keeps the crawl out of the rest of aws.amazon.com.
 export function makeAllowList(urls: string[]) {
-	const allowedHosts = new Set(urls.map((u) => new URL(u).hostname));
+	const seeds = urls.map((u) => new URL(u));
 
 	return function isAllowed(url: string): boolean {
 		try {
-			const host = new URL(url).hostname;
-			return allowedHosts.has(host);
+			const { hostname, pathname } = new URL(url);
+			return seeds.some((s) => s.hostname === hostname && pathname.startsWith(s.pathname));
 		} catch {
 			return false;
 		}
