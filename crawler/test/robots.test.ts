@@ -1,6 +1,7 @@
 import { describe, test, expect } from "bun:test";
-import { ruleMatches } from "../src/robots";
+import { ruleMatches, isAllowed } from "../src/robots";
 
+// RFC 9309 §2.2.3 wildcards. Each test fails if one piece of ruleMatches is removed.
 describe("ruleMatches", () => {
 	test("plain prefix matches", () => {
 		expect(ruleMatches("/docs/", "/docs/install")).toBe(true);
@@ -15,7 +16,7 @@ describe("ruleMatches", () => {
 	});
 
 	test("text after * must still be there", () => {
-		expect(ruleMatches("/*/files", "/files/")).toBe(false);
+		expect(ruleMatches("/*/files/", "/files/")).toBe(false);
 	});
 
 	test("* can cover slashes", () => {
@@ -23,7 +24,7 @@ describe("ruleMatches", () => {
 	});
 
 	test("$ means the path must end there", () => {
-		expect(ruleMatches("/*.pdf$", "/report/.pdf?x=1")).toBe(false);
+		expect(ruleMatches("/*.pdf$", "/report.pdf?x=1")).toBe(false);
 		expect(ruleMatches("/*.pdf$", "/report.pdf")).toBe(true);
 	});
 
@@ -33,5 +34,45 @@ describe("ruleMatches", () => {
 
 	test("a dot is a real dot, not any 'character'", () => {
 		expect(ruleMatches("/*.pdf", "/xpdf")).toBe(false);
+	});
+});
+
+// RFC 9309 §2.2.2 precedence, using the RFC's own §5.2 example.
+describe("isAllowed", () => {
+	const rules = {
+		allow: ["/example/page/"],
+		disallow: ["/example/page/disallowed.gif", "/private/"],
+	};
+
+	test("no rule matches -> allowed", () => {
+		expect(isAllowed(rules, "/blog")).toBe(true);
+	});
+
+	test("only a disallow matches -> blocked", () => {
+		expect(isAllowed(rules, "/private/x")).toBe(false);
+	});
+
+	test("longer disallow beats shorter allow", () => {
+		expect(isAllowed(rules, "/example/page/disallowed.gif")).toBe(false);
+	});
+
+	test("allow wins where only it matches", () => {
+		expect(isAllowed(rules, "/example/page/other.html")).toBe(true);
+	});
+
+	test("longer allow beats shorter disallow", () => {
+		const r = { allow: ["/docs/public"], disallow: ["/docs/"] };
+		expect(isAllowed(r, "/docs/public/a")).toBe(true);
+		expect(isAllowed(r, "/docs/secret")).toBe(false);
+	});
+
+	test("tie in length -> allow wins", () => {
+		const r = { allow: ["/page"], disallow: ["/page"] };
+		expect(isAllowed(r, "/page")).toBe(true);
+	});
+
+	test("wildcards work inside isAllowed", () => {
+		const r = { allow: [], disallow: ["/*/files/"] };
+		expect(isAllowed(r, "/en-US/files/a.png")).toBe(false);
 	});
 });

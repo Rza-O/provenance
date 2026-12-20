@@ -47,6 +47,7 @@ export function parseRobots(text: string): string[] {
 	return disallow;
 }
 
+// RFC 9309 §2.2.3: `*` = any characters, a trailing `$` = end of path. Other regex characters are escaped, so `.pdf` means a real dot.
 export function ruleMatches(rule: string, path: string): boolean {
 	const anchored = rule.endsWith("$");
 	const body = anchored ? rule.slice(0, -1) : rule;
@@ -55,15 +56,40 @@ export function ruleMatches(rule: string, path: string): boolean {
 	return new RegExp(pattern).test(path);
 }
 
+export type Rules = { allow: string[]; disallow: string[] };
+
+// Length of the longest matching rule; -1 = nothing matched. Length is the rule as written, not the part of the path it covered.
+export function longestMatch(list: string[], path: string): number {
+	let longest = -1;
+	for (const rule of list) {
+		if (ruleMatches(rule, path) && rule.length > longest) {
+			longest = rule.length;
+		}
+	}
+	return longest;
+}
+
+// RFC 9309 §2.2.2: the most specific (longest) rule wins; on a tie, Allow wins.
+export function isAllowed(rules: Rules, path: string): boolean {
+	const allowLength = longestMatch(rules.allow, path);
+	const disallowLength = longestMatch(rules.disallow, path);
+
+	if (disallowLength === -1) return true;
+
+	return allowLength >= disallowLength;
+}
+
 const cache = new Map<string, string[]>();
 
 export async function canFetch(url: string): Promise<boolean> {
-	const { hostname, pathname } = new URL(url);
+	const { hostname, pathname, search } = new URL(url);
+	// Rules match the path plus the query string, so `Disallow: /*?q=` can block search pages.
+	const path = pathname + search;
 
 	let rules = cache.get(hostname);
 	if (rules === undefined) {
 		rules = parseRobots(await fetchRobots(hostname));
 		cache.set(hostname, rules);
 	}
-	return !rules.some((rule) => pathname.startsWith(rule));
+	return !rules.some((rule) => ruleMatches(rule, path));
 }
