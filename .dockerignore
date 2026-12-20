@@ -1,0 +1,4 @@
+# Allowlist: ignore everything, then let back in only what the search image needs.
+*
+!indexer/src
+!data/segments
