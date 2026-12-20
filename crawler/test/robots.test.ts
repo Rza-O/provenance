@@ -104,4 +104,24 @@ describe("parseRobots", () => {
 	test("the block-everything default still blocks everything", () => {
 		expect(parseRobots("User-agent: *\nDisallow: /")).toEqual({ allow: [], disallow: ["/"] });
 	});
+
+	test("reads Crawl-delay in seconds", () => {
+		const text = ["User-agent: *", "Crawl-delay: 5"].join("\n");
+		expect(parseRobots(text).crawlDelay).toBe(5);
+	});
+
+	test("Crawl-delay can be a decimal", () => {
+		const text = ["User-agent: *", "Crawl-delay: 0.5"].join("\n");
+		expect(parseRobots(text).crawlDelay).toBe(0.5);
+	});
+
+	test("ignores another bot's Crawl-delay", () => {
+		const text = ["User-agent: Googlebot", "Crawl-delay: 30"].join("\n");
+		expect(parseRobots(text).crawlDelay).toBeUndefined();
+	});
+
+	test("ignores a Crawl-delay that isn't a number", () => {
+		const text = ["User-agent: *", "Crawl-delay: soon"].join("\n");
+		expect(parseRobots(text).crawlDelay).toBeUndefined();
+	});
 });

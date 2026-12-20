@@ -44,6 +44,11 @@ export function parseRobots(text: string): Rules {
 			if (!applies || !value) continue;
 			if (key === "allow") rules.allow.push(value);
 			if (key === "disallow") rules.disallow.push(value);
+			// Not in RFC 9309 (§2.2.4 allows extra records); honoured as extra politeness. Seconds; junk like "soon" (NaN) is ignored.
+			if (key === "crawl-delay") {
+				const seconds = Number(value);
+				if (Number.isFinite(seconds) && seconds >= 0) rules.crawlDelay = seconds;
+			}
 		}
 	}
 	return rules;
@@ -58,7 +63,8 @@ export function ruleMatches(rule: string, path: string): boolean {
 	return new RegExp(pattern).test(path);
 }
 
-export type Rules = { allow: string[]; disallow: string[] };
+// crawlDelay is optional: most sites don't set one. Kept in seconds, as the site wrote it.
+export type Rules = { allow: string[]; disallow: string[]; crawlDelay?: number };
 
 // Length of the longest matching rule; -1 = nothing matched. Length is the rule as written, not the part of the path it covered.
 export function longestMatch(list: string[], path: string): number {
