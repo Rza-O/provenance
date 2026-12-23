@@ -3,13 +3,14 @@
 > A search engine for engineering knowledge, built from scratch, down to the inverted index. It shows where every answer comes from.
 
 **Status:** early, honest, and under construction. 🚧 Works today:
-- a **polite crawler** (20 allowlisted engineering sites, robots.txt, 1 request/second per host)
-- a **Postgres page store** with full-text search and a **Next.js search page**
+- a **polite crawler** (20 allowlisted engineering sites, robots.txt per RFC 9309 with wildcards and `Crawl-delay`, at most 1 request/second per host): **1,386 pages** indexed
+- a **Postgres page store** with full-text search as the baseline
 - **my own inverted index**: a tokenizer, BM25 ranking, write-once segment files on disk, merging, and a benchmark against Postgres
+- a **search service** (Bun, `/search` + `/health`) packaged as an 87 MB Docker image, and a **Next.js search page** that ranks with my index
 
-## Demo
+## Concept video
 
-![Searching "docker compose" in Provenance](docs/demo.gif)
+[▶ Watch the concept video](docs/provenance-concept.mp4) (what Provenance is and how it works)
 
 ## Why build a search engine from scratch?
 
@@ -25,16 +26,19 @@ flowchart LR
   F --> C[Crawler<br/>robots.txt · 1 req/s per host<br/>fetch · extract]
   C --> F
   C --> P[(Postgres<br/>pages + links)]
-  P --> T[tsvector + GIN<br/>Postgres FTS]
+  P --> T[tsvector + GIN<br/>Postgres FTS baseline]
   P --> I[Indexer<br/>tokenize · postings · BM25]
   I --> G[(Segment files<br/>seg-000N)]
-  U[Next.js search page] --> T
-  Q[search.ts / bench.ts] --> G
+  U[Next.js search page] --> S2[Search service<br/>Bun · /search · /health]
+  S2 --> G
+  S2 -->|titles + snippets| P
+  Q[bench.ts] --> G
+  Q --> T
 ```
 
 **Ingest**
 - **Frontier:** a queue of URLs with a seen set, so nothing is fetched twice, plus caps per host and in total.
-- **Crawler:** checks robots.txt, waits its turn per host, fetches, and extracts title, text and links. New links on allowlisted hosts go back into the frontier.
+- **Crawler:** checks robots.txt (RFC 9309: `*` and `$` wildcards, the longest matching rule wins, `Allow` wins ties), waits its turn per host (1 second, or the site's `Crawl-delay` if longer), fetches, and extracts title, text and links. New links that match the allowlist (host + path prefix) go back into the frontier. PDFs and other non-HTML responses are logged and skipped.
 - **Page store:** each page and its links are saved in one transaction. A re-crawl updates the page instead of duplicating it.
 
 **My index** (`indexer/`)
@@ -44,11 +48,17 @@ flowchart LR
 - **Segments:** the index is flushed to a write-once file with sorted terms (SSTable-style). New pages go into a **new** segment, never into an old file. Search reads all segments as one index, so BM25's statistics stay global.
 - **Merging:** two segments become one, and the new file is written *before* the old ones are deleted, so a crash leaves duplicates, never data loss. The merge policy combines the **two newest** files, so file order keeps matching page-id order. (The obvious version, "merge the two oldest and call it newest + 1", quietly puts old ids in a newer file and un-sorts every postings list.)
 
-**Search page:** Postgres turns each page into a `tsvector` (title weighted above body), a GIN index finds matches, and `ts_rank` orders them. Results stream in with the matching words highlighted. *(Switching it to my index is next.)*
+**Search service** (`indexer/src/server.ts`): loads the segments once at startup and only then opens its port, so it never answers with a half-loaded index. `/search?q=` ranks with BM25 and fetches titles and snippets from Postgres. `/health` reports the page count, which shows which index shipped. The Docker image bakes the segment file in: free hosts don't keep disk between restarts, and rebuilding the index at every boot would cost more than shipping it.
+
+**Search page** (`web/`): a Next.js page that calls the search service from the server (so there's no CORS) and follows the system light/dark theme.
+
+**Baseline:** Postgres turns each page into a `tsvector` (title weighted above body), and a GIN index plus `ts_rank` give the full-text search that my index is benchmarked against.
 
 More detail: [Architecture](docs/ARCHITECTURE.md).
 
 ## Benchmark: my index vs Postgres FTS
+
+*Measured on the first 53-page crawl; a rerun on the 1,386-page index comes with the evaluation work.*
 
 `bun indexer/src/bench.ts`: 10 queries (1-word, 2-word and long ones), each run 20 times after a warm-up; the median is reported. **Overlap** = how many of my top 10 pages Postgres also returns.
 
@@ -91,15 +101,17 @@ TypeScript · Bun · Next.js · PostgreSQL · Docker. No search library, no ORM,
 - [x] Page store in Postgres with full-text search and a search page
 - [x] Own inverted index: tokenizer, BM25, segment files, merge policy
 - [x] Benchmark against Postgres FTS (speed + result overlap)
-- [ ] Search page on my own index
-- [ ] Live deployment with a bigger crawl
+- [x] Search page on my own index
+- [x] Bigger crawl: 1,386 pages, robots.txt per RFC 9309 with `Crawl-delay`
+- [x] Search service in Docker with the index baked in
+- [ ] Live deployment (Render + Neon + Vercel) and CI
 - [ ] Evaluation set (labeled queries, NDCG/recall), then hybrid search: keywords + embeddings
 - [ ] Research mode: an agent that answers with citations, checks them, and treats crawled pages as untrusted input
 - [ ] Later: distributed crawling (Terraform), near-duplicate detection, a reranker, binary + sharded segments, freshness
 
 ## Run it locally
 
-Requirements: [Bun](https://bun.sh) 1.4+ and [Docker](https://www.docker.com/). Run everything from the repo root so `.env` loads.
+Requirements: [Bun](https://bun.sh) 1.4.5+ and [Docker](https://www.docker.com/). Run everything from the repo root so `.env` loads.
 
 ```bash
 git clone https://github.com/Rza-O/provenance.git && cd provenance
@@ -121,11 +133,19 @@ bun indexer/src/bench.ts              # the benchmark table above
 bun test                              # crawler + indexer tests
 ```
 
-The search page (Postgres FTS for now):
+The search service and page (start the service first):
 
 ```bash
-echo "DATABASE_URL=postgres://provenance:<password>@localhost:5432/provenance" > web/.env.local
-cd web && bun run dev                 # http://localhost:3000
+bun indexer/src/server.ts             # search service on http://localhost:4000
+cd web && bun run dev                 # http://localhost:3000 (SEARCH_URL defaults to :4000)
+```
+
+Or run the service as a container, with the index inside (build after indexing; `data/` isn't in git):
+
+```bash
+docker build -t provenance-search .
+docker run -p 4000:4000 -e DATABASE_URL=postgres://provenance:<password>@host.docker.internal:5432/provenance provenance-search
+curl localhost:4000/health            # {"status":"ok","pages":1386}
 ```
 
 ## Crawling policy
