@@ -10,7 +10,7 @@
 
 ## Concept video
 
-[▶ Watch the concept video](docs/provenance-concept.mp4) (what Provenance is and how it works)
+https://github.com/user-attachments/assets/3b28c575-b750-4b9b-b8f4-94b04cc6ffa7
 
 ## Why build a search engine from scratch?
 
